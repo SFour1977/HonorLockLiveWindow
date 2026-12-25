@@ -3,7 +3,7 @@
 面向荣耀 MagicOS 的 LSPosed 模块：在系统原生锁屏岛胶囊的基础上，提供完整的锁屏实况胶囊与可展开卡片体验，并把高德 / 百度地图的实时导航画面直接嵌入锁屏。
 
 - 当前版本：`v1.7.1-rust`
-- 包名：`com.doubao.honorlive`
+- 包名：`io.github.sfour1977.honorlive`（源码命名空间保持 `com.doubao.honorlive`）
 - 系统要求：MagicOS 11（Android 17 基线），minSdk 34 / targetSdk 35 / compileSdk 36
 - 作用域：`com.android.systemui`（必选）、`com.hihonor.wallpapereditor`、`com.hihonor.deskclock`、`com.autonavi.minimap`、`com.baidu.BaiduMap`
 

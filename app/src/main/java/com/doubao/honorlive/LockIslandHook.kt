@@ -6572,7 +6572,7 @@ internal object Island {
                 val keep = entries.filter { e ->
                     val pkg = e.substringBefore('/')
                     pkg.startsWith("com.android.") || pkg.startsWith("com.hihonor.") ||
-                        pkg.startsWith("com.huawei.") || pkg == "com.doubao.honorlive"
+                        pkg.startsWith("com.huawei.") || pkg == "io.github.sfour1977.honorlive"
                 }
                 if (keep.size == entries.size) return false
                 prefs.edit().putBoolean("suspended", true).putString("orig", orig).apply()
@@ -9647,7 +9647,7 @@ internal object Island {
                                 // 画出来等下一轮 400ms tick；在预绘制前发现可展示通知就立刻隐藏原生栈并马上触发 tick 出胶囊，
                                 // 避免第一条消息先闪一下系统通知样式。
                                 val pendingNotif = try {
-                                    collectNotifs().any { it.sbn.packageName != "com.doubao.honorlive" }
+                                    collectNotifs().any { it.sbn.packageName != "io.github.sfour1977.honorlive" }
                                 } catch (_: Throwable) { false }
                                 if (pendingNotif) {
                                     hideStackKeepRows()
@@ -12419,7 +12419,7 @@ internal object Island {
 
             val mediaPkg = if (hasMedia) m?.packageName else null
             for (item in notifs) {
-                if (item.sbn.packageName == "com.doubao.honorlive") continue
+                if (item.sbn.packageName == "io.github.sfour1977.honorlive") continue
                 if (item.sbn.key in dynamicSbnKeys) continue
                 if (item.sbn.packageName == RecorderSupport.PKG && item.recorder == null &&
                     (mediaPkg == RecorderSupport.PKG || item.customTexts.any { it.contains("播放") })

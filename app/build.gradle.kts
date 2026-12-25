@@ -9,7 +9,7 @@ android {
     namespace = "com.doubao.honorlive"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.doubao.honorlive"
+        applicationId = "io.github.sfour1977.honorlive"
         minSdk = 34
         targetSdk = 35
         versionCode = 150

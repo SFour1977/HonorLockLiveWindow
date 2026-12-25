@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - 'v*'
+      - '[0-9]*-*'
 
 permissions:
   contents: write
@@ -64,8 +64,11 @@ jobs:
         run: |
           mkdir -p dist
           SRC=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          VERSION_CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
           VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "TAG=$VERSION_CODE-$VER" >> "$GITHUB_ENV"
           cp "$SRC" "dist/HonorLockLiveWindow-$VER-release.apk"
           ls -lh dist
 
@@ -82,13 +85,16 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VER }}
+          tag_name: ${{ github.ref_name }}
           name: HonorLockLiveWindow ${{ env.VER }}
           body: |
             ## HonorLockLiveWindow ${{ env.VER }}
+
+            包名：`io.github.sfour1977.honorlive`
+            VersionCode：${{ env.VERSION_CODE }}
 
             - 锁屏胶囊与可展开卡片（音乐 / 导航 / 录音 / 手电筒 / 热点 / 免打扰 / 通知聚合）
             - 高德 / 百度锁屏内嵌导航
@@ -96,4 +102,4 @@ jobs:
 
             作用域：com.android.systemui、com.hihonor.wallpapereditor、com.hihonor.deskclock、com.autonavi.minimap、com.baidu.BaiduMap
           files: dist/*.apk
-          draft: true
+          draft: false
