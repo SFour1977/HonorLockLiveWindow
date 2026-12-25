@@ -1,0 +1,11 @@
+*.jks
+*.keystore
+app/build/
+build/
+.gradle/
+local.properties
+dist/
+build_*.log
+.kotlin/
+rustcore/target/
+*.apk

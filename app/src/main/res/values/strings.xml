@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">荣耀锁屏实况窗</string>
+    <string name="app_subtitle">锁屏岛胶囊态 + 华为同款锁屏沉浸实况窗，点按胶囊展开</string>
+    <string-array name="xposedscope">
+        <item>com.android.systemui</item>
+        <item>com.hihonor.wallpapereditor</item>
+        <item>com.hihonor.deskclock</item>
+        <item>com.baidu.BaiduMap</item>
+        <item>com.autonavi.minimap</item>
+    </string-array>
+</resources>

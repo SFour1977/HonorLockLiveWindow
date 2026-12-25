@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <package android:name="com.baidu.BaiduMap" />
+        <package android:name="com.autonavi.minimap" />
+    </queries>
+    <application android:label="@string/app_name" android:description="@string/app_subtitle" android:extractNativeLibs="true"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true" android:theme="@style/Theme.LockIsland">
+        <activity android:name=".MainActivity" android:launchMode="singleTask" android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|fontScale|uiMode">
+            <intent-filter><action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN"/>
+            <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS"/></intent-filter>
+        </activity>
+        <activity android:name=".UnlockLaunchActivity" android:exported="false"
+            android:excludeFromRecents="true" android:launchMode="singleTop"
+            android:taskAffinity="com.doubao.honorlive.unlock"
+            android:showWhenLocked="true" android:turnScreenOn="true"
+            android:theme="@style/Theme.UnlockProxy" />
+        <receiver android:name=".LiveFeedReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="com.doubao.honorlive.action.PUSH"/>
+                <action android:name="com.doubao.honorlive.action.STOP"/>
+            </intent-filter>
+        </receiver>
+        <provider
+            android:name=".LogBridgeProvider"
+            android:authorities="com.doubao.honorlive.logbridge"
+            android:exported="true" />
+        <meta-data android:name="xposedmodule" android:value="true"/>
+        <meta-data android:name="xposeddescription" android:value="荣耀锁屏实况窗：在锁屏岛胶囊态基础上新增华为同款锁屏沉浸实况窗——点按胶囊展开沉浸大卡（导航车道级版面 / 配送进度 / 音乐大封面 / 荣耀动态实况），实时刷新，实况结束自动收起；支持外部实况通道（feed.json / 广播）。作用域 com.android.systemui、com.hihonor.wallpapereditor。"/>
+        <meta-data android:name="xposedminversion" android:value="82"/>
+        <meta-data android:name="xposedscope" android:resource="@array/xposedscope"/>
+    </application>
+</manifest>

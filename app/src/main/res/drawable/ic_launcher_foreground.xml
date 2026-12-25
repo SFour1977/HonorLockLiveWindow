@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 启动图标前景：展开的实况视窗 + 锁屏胶囊（白色线描 + 实况蓝点） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M37,25 H71 A13,13 0 0 1 84,38 V51 A13,13 0 0 1 71,64 H37 A13,13 0 0 1 24,51 V38 A13,13 0 0 1 37,25 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.4">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="25"
+                android:endX="54"
+                android:endY="64">
+                <item android:offset="0" android:color="#335B9DFF" />
+                <item android:offset="1" android:color="#0A5B9DFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M54,40 V29.5 M54,40 L62,44.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M74,26.5 A3,3 0 1 1 74,32.5 A3,3 0 1 1 74,26.5 Z"
+        android:fillColor="#73ACFF" />
+    <path
+        android:pathData="M40.25,64 H67.75 A6.25,6.25 0 0 1 67.75,76.5 H40.25 A6.25,6.25 0 0 1 40.25,64 Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M65.5,68.05 A2.2,2.2 0 1 1 65.5,72.45 A2.2,2.2 0 1 1 65.5,68.05 Z"
+        android:fillColor="#18191D" />
+</vector>

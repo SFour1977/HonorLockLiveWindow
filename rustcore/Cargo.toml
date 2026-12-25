@@ -1,0 +1,20 @@
+[package]
+name = "honorlive_core"
+version = "1.7.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+name = "honorlive_core"
+
+[dependencies]
+jni = "0.21"
+regex = "1"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"
