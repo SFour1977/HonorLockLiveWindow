@@ -7,6 +7,13 @@
 - 系统要求：MagicOS 11（Android 17 基线），minSdk 34 / targetSdk 35 / compileSdk 36
 - 作用域：`com.android.systemui`（必选）、`com.hihonor.wallpapereditor`、`com.hihonor.deskclock`、`com.autonavi.minimap`、`com.baidu.BaiduMap`
 
+## 效果预览
+
+| 锁屏导航（高德内嵌地图） | 免打扰 | 移动网络共享 |
+| :---: | :---: | :---: |
+| <img src="docs/preview/navigation.jpg" width="270" /> | <img src="docs/preview/dnd.jpg" width="270" /> | <img src="docs/preview/hotspot.jpg" width="270" /> |
+| 锁屏直接展开实时地图，底部显示转向与“打开导航” | 情景模式与“允许打扰”开关，可直接关闭免打扰 | 实时共享速率、已连接设备数与快捷操作 |
+
 ## 功能
 
 ### 锁屏胶囊
