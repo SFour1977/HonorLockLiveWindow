@@ -1,3 +1,4 @@
 [target.aarch64-linux-android]
-linker = "/home/user/android-sdk/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang"
+# 链接器由 scripts/build-rust.sh 根据本机 NDK 路径通过环境变量注入，
+# 避免把某台构建机的绝对路径写死进仓库。
 rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]

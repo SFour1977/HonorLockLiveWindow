@@ -1,112 +1,180 @@
-# 荣耀锁屏实况窗（HonorLockLiveWindow）v1.0.2
+# 荣耀锁屏实况窗（HonorLockLiveWindow）
 
-参考华为 Live View Kit「锁屏沉浸实况窗开发实践」的设计，基于 HonorLockIsland 的 MagicOS 锁屏岛底座，做一个荣耀 / MagicOS 版的“锁屏沉浸实况窗” LSPosed 模块。
+面向荣耀 MagicOS 的 LSPosed 模块：在系统原生锁屏岛胶囊的基础上，提供完整的锁屏实况胶囊与可展开卡片体验，并把高德 / 百度地图的实时导航画面直接嵌入锁屏。
 
+- 当前版本：`v1.7.1-rust`
 - 包名：`com.doubao.honorlive`
-- 作者：酷安
-- 作用域：`com.android.systemui`（必选）、`com.hihonor.wallpapereditor`（可选，用于“关闭锁屏指纹避让”同步主题锁屏编辑器）
-- minSdk 34 / targetSdk 35 / compileSdk 36；Kotlin 2.4.10 + Compose BOM 2026.05 + MIUIX 0.8.8（与原版 HonorLockIsland 一致）
+- 系统要求：MagicOS 11（Android 17 基线），minSdk 34 / targetSdk 35 / compileSdk 36
+- 作用域：`com.android.systemui`（必选）、`com.hihonor.wallpapereditor`、`com.hihonor.deskclock`、`com.autonavi.minimap`、`com.baidu.BaiduMap`
 
 ## 功能
 
-1. **胶囊态**（原有 HonorLockIsland 能力保留）：锁屏底部液态玻璃胶囊，优先级 音乐 > 实况 > 普通通知，左右滑切卡、上拉展开原生通知栈。
-2. **沉浸实况大卡**（新增）：点按胶囊（当前卡为音乐或实况，且不在荣耀音乐锁屏模式）在时钟下方展开圆角 28dp 的液态玻璃大卡（复用原生 HnMaterial 液态玻璃 / 玻璃模糊 + 高光描边）。
-   - 导航（`type=nav`）：车道级版面 —— 自绘路网地图 + 路线 + 车辆定位 + 车速胶囊、转向大箭头 + 指令 + 道路名、车道箭头排（高亮推荐车道）、剩余距离/时间/预计到达。
-   - 配送 / 行程 / 航班 / 通用实况（`delivery/ride/flight/generic`）：大图标 + 标题/副标题 + 四步进度条（或百分比进度）+ 明细行。
-   - 音乐卡：104dp 专辑封面 + 歌名/歌手 + 进度条（每 400ms 按播放位置实时更新）+ 上一首/播放暂停/下一首（直接下发 MediaController 传输控制）。
-   - 荣耀自研 DynamicCardView 实况（外卖/打车/航班等系统实况通知）：提取标题/副标题/图标并补充卡片内可见文本。
-   - 手势：左右滑切换多条实况（同步 pinnedCardId），上滑或点“收起”回胶囊，点大卡打开宿主 App（无宿主包时回退为展开原生通知栈 / 音乐锁屏）。
-   - 实时刷新：tick 每 400ms 读取实况并原地刷新；大卡**底边锚定在底部手电筒/相机快捷按钮上沿 -14dp**，高度按卡片类型自适应（导航 416dp / 音乐 364dp / 配送 340dp / 实况 282dp+明细行数），顶边不超过锁屏时钟**可见数字**底边 +12dp（取 ClockViewParent 可见叶节点 / 父容器 / KgInfo 容器三者底边中的最小值），可用空间不足时保持底边不动并放宽顶边（最多 320dp）。
-   - 结束清理：外部实况按 `timestamp + ttlMs` 过期，或宿主通知/动态卡片消失后自动收起回胶囊态；解锁、进入音乐锁屏、关闭锁屏岛都会立即清理。
+### 锁屏胶囊
 
-## 外部实况通道（对应华为 `liveViewManager` + `live_view_lock_screen` 公共事件）
+- 通知聚合：锁屏通知收纳到底部液态玻璃胶囊，左右滑动切换，上拉展开原生通知栈。
+- 音乐卡片：黑胶封面旋转、播放进度与上一首 / 播放暂停 / 下一首控制；荣耀音乐锁屏模式下仍保留手电筒等实况胶囊。
+- 手电筒：系统同款图标，支持亮度同步；锁屏底部胶囊可直接开关。
+- 录音计时：录音进行中显示实时声波与暂停状态。
+- 个人热点、免打扰 / 情景模式：状态实时同步，展开可查看详情。
+- 防误触与密码键盘避让：展开卡片不遮挡快捷按钮与密码键盘；收起时保持与原生一致的收缩动画。
+- 低功耗：熄屏 / AOD 时自动降低刷新频率并暂停封面旋转等动画。
 
-荣耀无公开锁屏实况系统 API，因此跨进程数据用 `Download/HonorLockLive/feed.json`（与 `stamp.txt` 同一条 App → MediaStore → SystemUI 直读的已实证路径）：
+### 锁屏卡片
 
-- App 侧（设置页“演示实况”按钮 / 广播接收器）写 `feed.json`；SystemUI 侧每 400ms 读取并做 `ttlMs` 过期判断。
-- 广播入口（已导出）：
-  - `am broadcast -a com.doubao.honorlive.action.PUSH --es json '{...}'`
-  - 或按字段传 extras：`--es type nav --es instruction "800米后右转" --es road "翠湖东路" --es arrow right --es speed 62 ...`（`lines/lanes/steps` 用 `--esa`，`stepIndex/progress/activeLane` 用 `--ei`，`carProgress` 用 `--ef`）
-  - `am broadcast -a com.doubao.honorlive.action.STOP`
-- `feed.json` 字段：`id, type(nav/delivery/ride/flight/generic), pkg, appName, title, subtitle, badge, lines[], steps[], stepIndex, progress, instruction, road, arrow(left/right/slight_left/slight_right/straight/uturn/roundabout), lanes[], activeLane, remainDistance, remainTime, eta, speed, carProgress(0~1), route[[x,y]...](0~1 归一化坐标), accent(#RRGGBB), timestamp(ms), ttlMs`。
+- 点按胶囊展开沉浸卡片，支持音乐、导航、录音、手电筒、热点、免打扰、通知聚合、秒表 / 时钟等卡片。
+- 导航卡片直接内嵌高德 / 百度地图实时画面，支持折叠摘要、路线信息与“打开导航”解锁跳转。
+- 卡片圆角、描边与半透明磨砂材质对齐系统原生风格，无阴影与缺口。
+- 外部实况通道：`Download/HonorLockLive/feed.json` 与广播入口 `PUSH / STOP`，支持 `nav / delivery / ride / flight / generic` 类型、自定义 TTL 与进度明细。
 
-设置页内置“导航演示”（75 秒四段路况：800米后右转 / 直行通过环城北路 / 靠左驶入内环快速路 / 即将到达）与“外卖演示”（60 秒四步：已接单 → 取餐中 → 配送中 → 已送达），约 1 秒写一次，便于直接验收。
+### 锁屏导航地图（OPPO 实况导航协议）
 
-## 配置通道
+模块本身不绘制地图，而是借用高德 / 百度 App 内置的 OPPO ColorOS 锁屏实况导航能力：
 
-`Download/HonorLockLive/stamp.txt`（原 6 行格式向后兼容，第 7 行 `liveWindowEnabled`）：
+1. SystemUI 宿主创建 `SurfaceControlViewHost` 并在锁屏卡片中放置 `SurfaceView`；
+2. 通过 Messenger 向地图 App 的沉浸导航 Service 发送宿主 Token（消息 11 / 12 / 13 / 14）；
+3. 地图 App 在自己的进程内渲染地图，回传 `SurfacePackage`（消息 21 / 23）；
+4. 宿主调用 `SurfaceView.setChildSurfacePackage` 将实时地图显示在锁屏卡片中。
 
+- 高德：`com.autonavi.minimap.immersenavi.AMapImmerseNaviService`，由 SystemUI 直接绑定。
+- 百度：`com.baidu.baidumaps.oem.mapshare.MapShareService` 受 OPPO 签名权限保护，改为在百度进程内通过 Xposed 桥接绕过校验并回传 Binder，再走同一套 Messenger 协议。
+- 地图容器停靠屏外保活，避免点亮锁屏或展开卡片时重新首帧加载；`SurfaceView` 不可用 `INVISIBLE`（会触发 surfaceDestroyed 导致黑图）。
+
+## Rust 核心（v1.7.0+）
+
+`rustcore/` 是一个独立 Rust crate，编译为 `libhonorlive_core.so`（arm64-v8a），通过 JNI 接入三类高频纯逻辑：
+
+- `nativeNavParse`：导航折叠胶囊文本解析（道路名、时间 / 距离 / ETA 拆词与去重）；
+- `nativeLooksLikeNavTexts`：导航文本判定；
+- `nativeReadActiveFeed`：外部实况 `feed.json` 扫描、解析、TTL 过滤与 800ms 缓存。
+
+任何加载或调用失败都会静默回退到 Kotlin 实现，不影响功能；启动日志会输出 `rust: core available=... version=...`。
+
+## 源码结构
+
+```text
+HonorLockLiveWindow/
+├── app/src/main/java/com/doubao/honorlive/
+│   ├── LockIslandHook.kt       # SystemUI Hook、胶囊与卡片状态机（核心）
+│   ├── LiveWindow.kt           # 实况数据、卡片内容与导航地图视图
+│   ├── ImmersiveNaviHost.kt    # 高德 / 百度内嵌导航宿主
+│   ├── FlashlightSupport.kt    # 手电筒状态与亮度
+│   ├── RecorderSupport.kt      # 录音计时状态
+│   ├── HotspotSupport.kt       # 热点状态
+│   ├── DndSupport.kt           # 免打扰 / 情景模式
+│   ├── LiveFeedReceiver.kt     # 外部实况 PUSH / STOP 广播
+│   ├── RustCore.kt             # Rust JNI 包装与兜底
+│   ├── Config.kt               # stamp.txt 配置通道
+│   ├── MainActivity.kt         # Compose + MIUIX 设置页
+│   └── UnlockLaunchActivity.kt # 解锁跳转透明页
+├── app/src/main/jniLibs/arm64-v8a/libhonorlive_core.so
+├── rustcore/                   # Rust 核心源码与独立单测
+├── scripts/build-rust.sh       # 交叉编译并同步 .so
+├── .github/workflows/build-release.yml
+└── README.md
 ```
-enabled / hideOriginal / musicPriority / shortcuts / stamp / disableFingerprintAvoidance / liveWindowEnabled
-```
-
-设置页由 Compose + MIUIX 绘制，变更时写回该文件，SystemUI 侧每 400ms 读取。
-
-## 源码结构（`app/src/main/java/com/doubao/honorlive/`）
-
-- `LockIslandHook.kt`：原 HonorLockIsland 全部 Hook；新增 `Island.applyNativeGlassBlurRounded`（大圆角卡片版原生玻璃）与 Controller 内“锁屏沉浸实况窗”状态机（`tryOpenLiveWindowFromCapsule / openLiveWindow / closeLiveWindow / switchLiveCard / handleLiveTouch / positionLiveCard / ...`），以及 `bindFeedIcon`、tick 内的实况分支与自动收起逻辑。
-- `LiveWindow.kt`：`LiveFeed`（feed.json 解析/过期/写入）、`LiveWindowPanel`（大卡内容构建与跨 tick 刷新）、`LiveGlassCardView`、`NavMapView / TurnArrowView / LaneView / ProgressLineView / StepperView / FeedGlyphDrawable / SkipDrawable / ArrowDraw`。
-- `LiveFeedReceiver.kt`：PUSH/STOP 广播入口。
-- `LiveFeedDemo.kt`：导航/外卖演示数据源。
-- `Config.kt`：stamp.txt 读写（含 liveWindowEnabled）。
-- `MainActivity.kt`：MIUIX 设置页（新增“启用锁屏沉浸实况窗”开关、演示实况按钮、ADB 示例、关于页）。
 
 ## 构建
 
+环境要求：
+
+- JDK 21
+- Android SDK：`platforms;android-36`、`build-tools;36.0.0`
+- Android NDK：`27.2.12479018`
+- Rust 工具链（仅重新编译 Rust 核心时需要）：`rustup target add aarch64-linux-android`
+
 ```bash
 export JAVA_HOME=<JDK 21>
-export ANDROID_HOME=<Android SDK（platform 36 / build-tools 36.0.0）>
-./gradlew :app:assembleDebug          # 或 :app:assembleRelease
+export ANDROID_HOME=<Android SDK>
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+
+# 可选：重新编译 Rust 核心（已提交预编译 .so，不运行则直接使用仓库内产物）
+bash scripts/build-rust.sh
+
+./gradlew :app:assembleRelease
 ```
 
-- release 包使用 `app/signing/livewindow.jks`（alias `honorlive`，store/key 密码默认 `honorlive2026`，可用环境变量 `HONORLIVE_KEYSTORE_FILE / HONORLIVE_STORE_PASSWORD / HONORLIVE_KEY_ALIAS / HONORLIVE_KEY_PASSWORD` 覆盖）。
-- 说明：本次构建机（4GB 内存虚拟机）R8 压缩阶段会被系统终止，因此 `release` 默认 `isMinifyEnabled = false`；内存充足时可改回 `true`（`proguard-rules.pro` 已保留 `com.doubao.honorlive.**`、Xposed 入口与枚举）。
+- Rust 核心单测：`cd rustcore && cargo test --target aarch64-linux-android`（或主机侧 `cargo test` 验证纯逻辑）。
+- `release` 默认关闭 R8 压缩（`isMinifyEnabled = false`），保证 Xposed / JNI 入口不被裁剪且低内存构建机可完成打包。
+- 签名：仓库不包含任何 keystore。本地可用 `HONORLIVE_KEYSTORE_FILE / HONORLIVE_STORE_PASSWORD / HONORLIVE_KEY_ALIAS / HONORLIVE_KEY_PASSWORD` 指定正式签名；未提供时 `assembleRelease` 会回退为 debug 签名。
 
-## 安装使用
+### GitHub Actions
 
-1. 安装 APK（`HonorLockLiveWindow-v1.0.2-release.apk` 正式签名或 debug 包）。
-2. LSPosed 启用模块，作用域勾选「系统界面（com.android.systemui）」（建议同时勾选「主题编辑」），然后强停系统界面或软重启 framework（临时 root 下请用 `su -c "kill -9 $(pidof system_server)"`，不要硬重启）。
-3. 打开模块设置页，确认“启用锁屏沉浸实况窗”为开；点“导航演示”或“外卖演示”。
-4. 熄屏上滑到锁屏：底部胶囊显示实况；点按胶囊展开沉浸大卡；左右滑切换实况（如同时有音乐卡）；上滑或点卡片打开宿主 App。
-5. 日志：`Download/lockisland_probe.log`（`live:` 前缀记录开关/切换/自动收起，`live: geom ...` 记录每次定位的 panel/anchorTop/bottomLimit/leaf/parent/kg/stackTop/desired/h/top，`live: card glass mode=...` 记录原生玻璃模式 2=HnMaterial / 1=KeyguardBlur / 0=自绘回退）。
+`.github/workflows/build-release.yml` 支持手动触发与推送 `v*` 标签，自动安装 JDK 21、Android SDK / NDK、Rust，重新编译 Rust 核心并打包 release APK。
 
-## 未验证项
+在仓库 Secrets 中配置以下项即可产出正式签名包；未配置 `HONORLIVE_KEYSTORE_BASE64` 时会给出警告并回退 debug 签名：
 
-本次交付为静态构建（手机未连接），未在真机 MagicOS 11 上实测；以下点建议真机首测关注：
+| Secret | 说明 |
+| --- | --- |
+| `HONORLIVE_KEYSTORE_BASE64` | `livewindow.jks` 的 base64 内容 |
+| `HONORLIVE_STORE_PASSWORD` | keystore 密码 |
+| `HONORLIVE_KEY_ALIAS` | 密钥别名 |
+| `HONORLIVE_KEY_PASSWORD` | 密钥密码 |
 
-- NotificationPanelView 上叠加 `liveRoot` 的测量与触摸转发是否与 MagicOS 11 的 PanelView 布局兼容（触摸走与原版胶囊相同的 `dispatchTouchIfHit` 顶层分流）。
-- 大卡原生玻璃（`applyNativeGlassBlurRounded` 反射 `HnMaterialFactory / ShapeParamEx(RRect) / HnMaterialManager.setHnMaterial(…, layerBackdrop=true)`）在 MagicOS 11 上的参数兼容性；若日志出现 `glass: card glass fallback` 会自动回退到自绘半透明色罩 + 高光描边，不影响功能。
-- 点大卡启动宿主 App 在锁屏未解锁状态下的系统拦截策略（失败时会回退为展开原生通知栈）。
+## 安装与使用
+
+1. 安装 APK。
+2. 在 LSPosed 中启用模块，作用域勾选「系统界面（`com.android.systemui`）」，使用导航功能时同时勾选「高德地图」和「百度地图」；建议勾选「主题编辑」。
+3. 重启 SystemUI 或软重启 framework（临时 root 环境建议执行 `su -c "kill -9 $(pidof system_server)"`，不要硬重启设备）。
+4. 打开模块设置页，按需开启「启用锁屏岛」「锁屏沉浸导航」等开关，并确认授予所需权限。
+5. 导航时锁屏底部出现胶囊，点按展开内嵌地图卡片，点击打开按钮跳转解锁并进入对应地图 App。
+
+## 配置与外部实况通道
+
+配置写入 `Download/HonorLockLive/stamp.txt`，每行一个字段（向后兼容旧 6 行格式）：
+
+```text
+enabled
+hideOriginal
+musicPriority
+shortcuts
+stamp
+disableFingerprintAvoidance
+liveWindowEnabled
+bracketStyle
+immersiveNaviEnabled
+```
+
+外部实况写入 `Download/HonorLockLive/feed.json`，也可通过广播推送：
+
+```bash
+adb shell am broadcast -a com.doubao.honorlive.action.PUSH --es json '{...}'
+adb shell am broadcast -a com.doubao.honorlive.action.STOP
+```
+
+## 日志与排查
+
+- 诊断日志：`Download/lockisland_probe.log`，设置页可将日志导出至 `Download/HonorLockLive`。
+- 关键日志前缀：`rust:`（Rust 核心加载）、`live:`（卡片展开 / 收起 / 自动过期）、`live: geom`（卡片定位尺寸）、`live: card glass`（玻璃材质模式）。
+
+## 已知限制与风险
+
+- 本模块通过 Hook 荣耀系统界面实现锁屏定制，MagicOS 版本升级后 SystemUI 类名或布局变化可能导致功能失效。
+- 高德 / 百度内嵌导航依赖地图 App 内置的 OPPO 实况导航协议，地图 App 更新后协议字段可能变化。
+- 百度地图需要 Xposed 作用域，且不同版本类名可能不同。
+- 项目仅供学习与个人研究使用，请在了解风险后自行决定是否安装。
 
 ## 更新记录
 
-### v1.0.2（2026-12-20，真机 adb 实测修复）
-- 真机 `live: geom` 实测显示 MagicOS 11 上 `ClockViewParent` 类名匹配不到（`leaf=-1 parent=-1`），`KgInfoViewContainer` 为全屏 2800px，导致 v1.0.1 回退到 26% 屏高（208dp）估算，导航卡顶部压住大时钟数字下沿（卡顶 288dp vs 时钟底 362~378dp）。
-- 改为通过资源 id `com.android.systemui:id/clock_view_container`（uiautomator 实测 bounds [84,309][1196,1381]）定位时钟容器，并取其可见叶节点（时间 TextView 底边 1323px≈378dp）作为可见时钟底边（仍与类名匹配的 ClockViewParent / KgInfoViewContainer 候选取最小）；`live: geom` 新增 `clkLeaf`、`clkBox` 字段。
-- 真机实测：音乐卡 390..704dp（高 314dp）、导航卡 390..704dp（高 314dp，地图 131dp 完整显示）、导航胶囊 2/3 点按可展开车道级大卡，原生 HnMaterial 玻璃 mode=2 生效。
+### v1.7.1-rust
 
-### v1.0.1（2026-12-20，真机截图反馈修复）
-1. **大卡定位重写**：v1.0.0 用 `ClockViewParent` 的布局底边（约 540dp，含透明区域）当时钟底边，导致大卡从 552dp 起、底边到 792dp（贴屏幕底 8dp）并完全盖住手电筒/相机。现改为：取 `ClockViewParent` 子树可见叶节点底边 / 父容器底边 / `KgInfoViewContainer` 底边三者最小值作为可见时钟底（本机约 362dp），底边锚定快捷按钮上沿 -14dp，高度按卡型自适应并随可用空间收缩。
-2. **大卡高度自适应**：去掉固定 456/404/372dp，改为 `LiveWindowPanel.preferredHeightDp()`（导航 416 / 音乐 364 / 配送·行程·航班 340 / DynamicCardView 实况 282+23×明细行 / 通知实况 278+23×明细行 + 进度 26），消除 YOYO 实况卡大片留白；导航地图最小高度 104→88dp。
-3. **图标统一**：`DynamicCardView` 实况优先取卡片内图标（`Island.extractCardViewIconDrawable`，与胶囊同源）；原生实况通知改为「通知 smallIcon 单色字形 + 品牌色圆角底」`GlyphBadgeDrawable`，与胶囊里的白色箭头图标一致，不再直接拿 largeIcon 紫色圆块。
-4. **实况通知明细**：除 `EXTRA_BIG_TEXT` 外，再提取 `EXTRA_TEXT_LINES / EXTRA_SUB_TEXT / EXTRA_INFO_TEXT / EXTRA_SUMMARY_TEXT` 作为圆点明细行（最多 3 行），并支持 `EXTRA_PROGRESS / EXTRA_PROGRESS_MAX` 进度条。
-5. **收起后恢复卡片优先级**：打开大卡前保存 `pinnedCardId`，收起（手势/点收起/自动过期/解锁清理）时恢复，避免关闭实况后胶囊仍停在实况卡、音乐卡不再优先。
-6. **定位/玻璃诊断日志**：`live: geom ...`、`live: card glass mode=...` 写入 `Download/lockisland_probe.log` 与 logcat（tag `HonorLockIsland`）。
+- 修复原生媒体播放页（音乐锁屏）下开启手电筒后底部不显示手电筒胶囊的问题。
+- 保留 v1.7.0 Rust 核心与低功耗优化。
+
+### v1.7.0-rust
+
+- 新增 Rust 核心（arm64-v8a），接入导航折叠解析、导航文本识别与外部实况读取，失败自动回退 Kotlin。
+- 补充 JNI 库传统打包配置，确保 SystemUI 进程内可加载 `.so`。
+
+### v1.6.17
+
+- 熄屏 / AOD 低功耗：降低 `tick` 与时钟刷新频率，跳过通知收集、卡片渲染、导航预加载与实况文件扫描；暂停黑胶封面旋转；销毁时取消发光动画。
+- 优化卡片展开 / 收起动画与点击响应。
+
+### v1.2.6
+
+- 高德真实导航路线与转向、剩余距离、路名、车速同步。
 
 ## 致谢
 
-- HonorLockIsland：https://github.com/Yuxiximyxx/HonorLockIsland
+- HonorLockIsland：<https://github.com/Yuxiximyxx/HonorLockIsland>
 - 华为 Live View Kit 锁屏沉浸实况窗开发实践（设计参考）
-
-## v1.2.3（2026-12-20）
-- 全屏实况页（音乐锁屏同款）：所有胶囊点按展开统一进入全屏实况页——顶部单行时间、中央大圆角主视觉卡、下方毛玻璃信息卡，覆盖导航 / 音乐 / 配送 / 动态实况 / 通用通知。
-- 顶部沉浸：全屏页自 y=0 起铺，连续渐变遮罩覆盖状态栏区域，状态栏图标直接叠在页面上，不再出现顶部色带断层。
-- 下滑隐藏胶囊：全屏页向下拖拽跟手渐隐底部胶囊，超过 72dp 收起页面并保持胶囊隐藏（解锁后恢复）；下滑未过阈值仅回弹页面、胶囊隐藏。
-- 导航全屏页：接入真实定位底图与导航 App 实时引导文案/转向箭头/车速（feed 车速同步到地图右上角胶囊，底部胶囊箭头随转向变化）；定位过期时广播唤醒模块定位服务，并在每次刷新时重新读取共享定位。
-
-## v1.2.6（2026-12-20，高德导航路线与指示同步）
-- 高德地图真实路线接入：hook `RealNaviEventManager.onCalRoute(String)`（AJX 导航页向原生引擎上报 `routeSet/focusIndex` 的真实入口），通过 `NaviManager.createPathResult(routeSet)` → `CalcRouteResult.getRoute(focusIndex)` → `RouteSegment.getSegCoor()` 读取原生路线坐标；实测 6 段、116 个点、3021 m，与高德规划路线一致，写入 `Download/HonorLockLive/amap_guide.json`。
-- 全屏导航页绘制高德真实路线：白描边 + 前方蓝色路线（#1E7BFF）+ 已走灰色路线 + 终点标记；车头朝上并沿路线切线方向跟随。
-- 来源/指示同步高德：导航页来源显示「高德地图 · 实时导航」，箭头、剩余距离、路名、当前车速与高德实况一致（经 YOYO 实况卡镜像高德导航通知，如「97 米 / 无名道路 / 左转」）。
-- 定位吸附：高德路线就绪但本模块共享定位偏离路线超过 80 m（室内漂移、刚起导航定位未刷新）时，自动把车标和视野中心吸附到路线最近点，避免整条路线落在视野外只看到底图与定位点。
-- `xposedscope` 保留「高德地图」「百度地图」推荐应用；首次升级需在 LSPosed 管理器勾选高德地图作用域并软重启 SystemUI。
