@@ -97,19 +97,6 @@ bash scripts/build-rust.sh
 - `release` 默认关闭 R8 压缩（`isMinifyEnabled = false`），保证 Xposed / JNI 入口不被裁剪且低内存构建机可完成打包。
 - 签名：仓库不包含任何 keystore。本地可用 `HONORLIVE_KEYSTORE_FILE / HONORLIVE_STORE_PASSWORD / HONORLIVE_KEY_ALIAS / HONORLIVE_KEY_PASSWORD` 指定正式签名；未提供时 `assembleRelease` 会回退为 debug 签名。
 
-### GitHub Actions
-
-`.github/workflows/build-release.yml` 支持手动触发与推送 `v*` 标签，自动安装 JDK 21、Android SDK / NDK、Rust，重新编译 Rust 核心并打包 release APK。
-
-在仓库 Secrets 中配置以下项即可产出正式签名包；未配置 `HONORLIVE_KEYSTORE_BASE64` 时会给出警告并回退 debug 签名：
-
-| Secret | 说明 |
-| --- | --- |
-| `HONORLIVE_KEYSTORE_BASE64` | `livewindow.jks` 的 base64 内容 |
-| `HONORLIVE_STORE_PASSWORD` | keystore 密码 |
-| `HONORLIVE_KEY_ALIAS` | 密钥别名 |
-| `HONORLIVE_KEY_PASSWORD` | 密钥密码 |
-
 ## 安装与使用
 
 1. 安装 APK。
