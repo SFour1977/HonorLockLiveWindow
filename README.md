@@ -170,5 +170,5 @@ adb shell am broadcast -a com.doubao.honorlive.action.STOP
 
 ## 致谢
 
-- HonorLockIsland：<https://github.com/Yuxiximyxx/HonorLockIsland>
+- HonorLockIsland：<https://github.com/Yuxiximyxx/HonorLockIsland>（基础功能基座参考）
 - 华为 Live View Kit 锁屏沉浸实况窗开发实践（设计参考）
